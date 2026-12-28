@@ -6,7 +6,7 @@ defmodule PhoenixPlaygroundDev do
   source file automatically. Use an isolated environment without secrets.
   """
 
-  alias PhoenixPlaygroundDev.{Editor, Source}
+  alias PhoenixPlaygroundDev.{Editor, Preview, Source}
 
   @doc """
   Start a local editor for the given LiveView. Defaults to port 4055.
@@ -28,6 +28,7 @@ defmodule PhoenixPlaygroundDev do
     live |> Source.new() |> Source.read()
     port = options[:port]
     router = build_router(live)
+    Preview.attach()
 
     PhoenixPlayground.start(
       plug: router,
@@ -62,7 +63,9 @@ defmodule PhoenixPlaygroundDev do
             live("/", unquote(Editor))
           end
 
-          live("/preview", unquote(live))
+          live_session :preview, on_mount: unquote(Preview) do
+            live("/preview", unquote(live))
+          end
         end
       end
 

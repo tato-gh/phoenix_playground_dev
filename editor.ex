@@ -1,12 +1,13 @@
 defmodule PhoenixPlaygroundDev.Editor do
   use Phoenix.LiveView
-  alias PhoenixPlaygroundDev.Source
+  alias PhoenixPlaygroundDev.{Preview, Source}
 
   def mount(_, %{"live" => live}, socket) do
     source = Source.new(live)
 
     codex =
       if connected?(socket) do
+        :ok = Preview.subscribe()
         instructions = socket.endpoint.config(:playground_dev_instructions)
         {:ok, pid} = PhoenixPlaygroundDev.Codex.start_link(instructions)
         pid
@@ -101,6 +102,10 @@ defmodule PhoenixPlaygroundDev.Editor do
 
   def handle_info({:codex, other}, socket),
     do: {:noreply, assign(socket, busy: false, error: inspect(other, limit: 10))}
+
+  # The change is already saved. Show the error and pass it to the next request.
+  def handle_info({:preview_error, reason}, socket),
+    do: {:noreply, assign(socket, error: "プレビューでエラーが発生しました。\n" <> reason)}
 
   defp save(socket, code, undo, report) do
     a = socket.assigns

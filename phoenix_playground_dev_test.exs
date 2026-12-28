@@ -179,6 +179,72 @@ defmodule PhoenixPlaygroundDevTest do
     end
   end
 
+  describe "preview errors" do
+    setup [:fake_codex, :start_editor]
+
+    test "a page that fails to render is reported and can be undone", %{path: path} do
+      {:ok, view, _} = live(build_conn(), "/")
+      new = String.replace(@original, "<p>元</p>", "<p>{@missing}</p>")
+      submit(view, answer("変えました", new))
+      assert eventually(view, "Codex · 変えました")
+      assert_raise KeyError, fn -> get(build_conn(), "/preview") end
+      assert eventually(view, "プレビューでエラーが発生しました")
+      assert render(view) =~ "missing"
+      assert File.read!(path) == @prefix <> new <> @suffix
+
+      submit(view, "last_error")
+      assert eventually(view, "Codex · プレビューでエラーが発生しました")
+      refute has_element?(view, "[role=alert]")
+
+      view |> element("button", "直前の変更を戻す") |> render_click()
+      assert html_response(get(build_conn(), "/preview"), 200) =~ "<p>元</p>"
+    end
+
+    test "errors in connected callbacks are reported" do
+      Process.flag(:trap_exit, true)
+      {:ok, view, _} = live(build_conn(), "/")
+
+      new =
+        String.replace(@original, "  def render", """
+          def mount(_, _, socket) do
+            if connected?(socket) and :persistent_term.get(:ppdev_mount, false), do: raise("mount失敗")
+            {:ok, socket}
+          end
+
+          def handle_event("boom", _, _), do: raise("event失敗")
+          def handle_info(:boom, _), do: raise("info失敗")
+          def render\
+        """)
+
+      submit(view, answer("変えました", new))
+      assert eventually(view, "Codex · 変えました")
+
+      {:ok, preview, _} = live(build_conn(), "/preview")
+      catch_exit(render_click(preview, "boom", %{}))
+      assert eventually(view, "event失敗")
+
+      {:ok, preview, _} = live(build_conn(), "/preview")
+      send(preview.pid, :boom)
+      assert eventually(view, "info失敗")
+
+      on_exit(fn -> :persistent_term.erase(:ppdev_mount) end)
+      :persistent_term.put(:ppdev_mount, true)
+      catch_exit(live(build_conn(), "/preview"))
+      assert eventually(view, "mount失敗")
+    end
+
+    test "closing the preview is not an error" do
+      Process.flag(:trap_exit, true)
+      {:ok, view, _} = live(build_conn(), "/")
+      {:ok, preview, _} = live(build_conn(), "/preview")
+      ref = Process.monitor(preview.pid)
+      GenServer.stop(preview.pid, {:shutdown, :closed})
+      assert_receive {:DOWN, ^ref, _, _, _}
+      Process.sleep(100)
+      refute has_element?(view, "[role=alert]")
+    end
+  end
+
   # Puts a `codex` command backed by fake_codex.exs first in PATH.
   defp fake_codex(_) do
     dir =
