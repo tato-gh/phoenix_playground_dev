@@ -157,6 +157,13 @@ defmodule PhoenixPlaygroundDev.Editor do
       }
     };
     document.addEventListener("keydown", escape);
+    document.addEventListener("keydown", e => {
+      if (e.target.id !== "question" || e.key !== "Enter" || !(e.ctrlKey || e.metaKey) || e.isComposing || e.repeat) return;
+      e.preventDefault();
+      // LiveView keeps the value of a focused input, so leave it as a click would.
+      const send = byId("send");
+      if (!send.disabled) { send.focus(); send.click(); }
+    });
 
     let pendingDraft = null;
     document.addEventListener("input", e => {
@@ -298,7 +305,7 @@ defmodule PhoenixPlaygroundDev.Editor do
           <button :if={@focus} class="light" type="button" phx-click="clear">{@focus} ×</button>
           <label id="mode" phx-update="ignore"><input type="checkbox" id="inspect" disabled={!connected?(@socket)} /> Inspect</label>
           <textarea id="question" name="text" required readonly={@busy} placeholder="例：買い物リストを作って">{@draft}</textarea>
-          <button id="send" disabled={@busy || !connected?(@socket)}>{if @busy, do: "応答待ち…", else: "送信"}</button>
+          <button id="send" title="送信 (Ctrl+Enter)" disabled={@busy || !connected?(@socket)}>{if @busy, do: "応答待ち…", else: "送信"}</button>
           <button :if={@undo} type="button" class="light" phx-click="undo" disabled={@busy}>直前の変更を戻す</button>
         </form>
       </aside>
