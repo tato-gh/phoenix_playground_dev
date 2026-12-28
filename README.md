@@ -95,8 +95,10 @@ Codex には指示文、依頼内容、対象モジュールのソース、選�
 `Mix.install` から `:phoenix_playground_dev` の行を削除し、最後の起動行を次のように置き換えます。
 
 ```elixir
-PhoenixPlayground.start(live: MyApp)
+PhoenixPlayground.start(live: MyApp, open_browser: false)
 ```
+
+起動後に [http://localhost:4000/](http://localhost:4000/) を開きます。`open_browser: false` を外すとブラウザが自動で開きますが、WSL などで `xdg-open` がない場合は起動に失敗します。
 
 ## ローカルのライブラリで試す
 
