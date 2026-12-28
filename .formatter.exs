@@ -1,1 +1,1 @@
-[inputs: ["*.{ex,exs}", ".formatter.exs"]]
+[inputs: ["{mix,.formatter}.exs", "{lib,test}/**/*.{ex,exs}"]]
