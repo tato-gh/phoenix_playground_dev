@@ -1,11 +1,10 @@
 # PhoenixPlaygroundDev
 
-[Phoenix Playground](https://github.com/phoenix-playground/phoenix_playground) の LiveView をブラウザで操作しながら、Codex に変更を頼めます。画面上の要素を選んで「このボタンを押すと何が起きる？」と質問したり、「押すと 2 ずつ増えるようにして」と変更したりできます。
-
-Phoenix Playground の公式プロジェクトではありません。
+[Phoenix Playground](https://github.com/phoenix-playground/phoenix_playground) 用ファイルをブラウザで操作しながら、Codex に変更を頼めます。画面上の要素を選んで「このボタンを押すと何が起きる？」と質問したり、「押すと 2 ずつ増えるようにして」と変更したりできます。
 
 > [!WARNING]
-> ローカルでの実験用です。生成された Elixir コードは、確認なしで実行ユーザーの権限でコンパイル・実行され、起動した `.exs` に上書き保存されます。Codex の読み取り専用設定は、生成コードの実行には適用されません。
+> Phoenix Playground の公式プロジェクトではありません。
+> ローカルでの実験用です。生成された Elixir コードは、phoenix_playground用ファイルに上書き保存されます。つまり、確認なしで実行ユーザー(phoenix_playgroundとして)の権限でコンパイル・実行されます。
 
 ## Quick Start
 
@@ -103,6 +102,8 @@ PhoenixPlayground.start(live: MyApp, open_browser: false)
 ## ローカルのライブラリで試す
 
 GitHub から取得する代わりに、Quick Start の依存を `{:phoenix_playground_dev, path: "/path/to/phoenix_playground_dev"}` に変更します。パスには、このリポジトリの `mix.exs` があるディレクトリを指定してください。
+
+例えば、Codexが使えない場合などにclaudeで中身を置き換えるなどして使用してください。
 
 ## ライセンス
 
