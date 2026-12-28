@@ -70,7 +70,7 @@ defmodule PhoenixPlaygroundDev.Codex do
       ])
 
     rpc(%{state | port: port}, "initialize", %{
-      clientInfo: %{name: "playground_studio", version: "1"}
+      clientInfo: %{name: "phoenix_playground_dev", version: "1"}
     })
   rescue
     e -> disconnect(state, Exception.message(e))

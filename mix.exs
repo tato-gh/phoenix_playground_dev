@@ -8,7 +8,7 @@ defmodule PhoenixPlaygroundDev.MixProject do
       elixir: "~> 1.18",
       elixirc_paths: Path.wildcard("*.ex"),
       test_paths: ["."],
-      test_pattern: "studio_test.exs",
+      test_pattern: "phoenix_playground_dev_test.exs",
       deps: [{:phoenix_playground, "~> 0.1.9"}]
     ]
   end
