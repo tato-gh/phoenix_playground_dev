@@ -1,4 +1,5 @@
 defmodule PhoenixPlaygroundDev.Codex do
+  @moduledoc false
   use GenServer
 
   @base_instructions """

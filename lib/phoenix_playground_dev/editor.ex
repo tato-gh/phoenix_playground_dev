@@ -1,4 +1,5 @@
 defmodule PhoenixPlaygroundDev.Editor do
+  @moduledoc false
   use Phoenix.LiveView
   alias PhoenixPlaygroundDev.{Preview, Source}
 

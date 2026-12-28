@@ -2,6 +2,8 @@
 
 [Phoenix Playground](https://github.com/phoenix-playground/phoenix_playground) の LiveView をブラウザで操作しながら、Codex に変更を頼めます。画面上の要素を選んで「このボタンを押すと何が起きる？」と質問したり、「押すと 2 ずつ増えるようにして」と変更したりできます。
 
+Phoenix Playground の公式プロジェクトではありません。
+
 > [!WARNING]
 > ローカルでの実験用です。生成された Elixir コードは確認なしでコンパイル・実行され、起動した `.exs` に上書き保存されます。Codex の読み取り専用設定は、生成コードの実行には適用されません。重要なデータや秘密情報にアクセスできない隔離環境で、ファイルのコピーを使って試してください。
 
