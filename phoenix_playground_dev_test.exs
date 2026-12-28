@@ -1,6 +1,11 @@
 defmodule PhoenixPlaygroundDevTest do
   use ExUnit.Case
-  alias PhoenixPlaygroundDev.Source
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+  alias PhoenixPlaygroundDev.{Codex, Source}
+
+  @endpoint PhoenixPlayground.Endpoint
+  @moduletag :capture_log
 
   @original """
             defmodule Sample.Card do
@@ -79,21 +84,174 @@ defmodule PhoenixPlaygroundDevTest do
   end
 
   test "the editor and the selected LiveView render on separate routes" do
-    no_halt = System.no_halt()
-    on_exit(fn -> System.no_halt(no_halt) end)
+    start_editor(instructions: "  スマホ向けにする  ")
+    assert @endpoint.config(:playground_dev_instructions) == "スマホ向けにする"
+    assert html_response(get(build_conn(), "/"), 200) =~ ~s(id="open-panel")
+    assert html_response(get(build_conn(), "/preview"), 200) =~ "<p>元</p>"
+  end
 
-    assert {:ok, _} =
-             PhoenixPlaygroundDev.start(live: Sample.Card, port: 0, instructions: "  スマホ向けにする  ")
+  describe "Codex" do
+    setup :fake_codex
 
-    assert PhoenixPlayground.Endpoint.config(:playground_dev_instructions) == "スマホ向けにする"
-
-    render = fn path ->
-      Plug.Test.conn(:get, path)
-      |> PhoenixPlayground.Endpoint.call([])
-      |> Map.fetch!(:resp_body)
+    test "answers consecutive requests on one connection" do
+      {:ok, codex} = Codex.start_link("")
+      assert ask(codex, answer("一つ目")) == {:ok, %{"message" => "一つ目", "code" => ""}}
+      port = :sys.get_state(codex).port
+      assert ask(codex, answer("二つ目")) == {:ok, %{"message" => "二つ目", "code" => ""}}
+      assert :sys.get_state(codex).port == port
     end
 
-    assert render.("/") =~ ~s(id="open-panel")
-    assert render.("/preview") =~ "<p>元</p>"
+    test "a failed turn keeps the connection" do
+      {:ok, codex} = Codex.start_link("")
+      assert {:error, reason} = ask(codex, "fail")
+      assert reason =~ "quota"
+      assert :sys.get_state(codex).port
+      assert {:ok, _} = ask(codex, answer("続き"))
+    end
+
+    test "reconnects after the process exits or returns malformed output" do
+      {:ok, codex} = Codex.start_link("")
+
+      for {instruction, expected} <- [{"exit", "(3)"}, {"not json", ""}] do
+        assert {:error, reason} = ask(codex, instruction)
+        assert reason =~ expected
+        assert reason =~ "次の送信で再接続します"
+        assert %{port: nil, thread: nil, pending: nil} = :sys.get_state(codex)
+        assert {:ok, %{"message" => "再開"}} = ask(codex, answer("再開"))
+      end
+    end
+
+    test "reconnects after a timeout" do
+      {:ok, codex} = Codex.start_link("")
+      Codex.ask(codex, %{instruction: "hang"})
+      # Fire the timer message once the turn runs instead of waiting for two minutes.
+      send(codex, {:timeout, running_turn(codex).ref})
+      assert_receive {:codex, {:error, reason}}, 5_000
+      assert reason =~ "応答がありません"
+      assert {:ok, %{"message" => "再開"}} = ask(codex, answer("再開"))
+    end
+
+    test "a missing executable is reported" do
+      System.put_env("PATH", "")
+      {:ok, codex} = Codex.start_link("")
+      assert {:error, reason} = ask(codex, answer("届かない"))
+      assert reason =~ "PATH"
+    end
+  end
+
+  describe "editor" do
+    setup [:fake_codex, :start_editor]
+
+    test "a question is answered without changing the file", %{path: path} do
+      {:ok, view, _} = live(build_conn(), "/")
+      before = File.read!(path)
+      submit(view, answer("数が増えます"))
+      assert eventually(view, "Codex · 数が増えます")
+      assert File.read!(path) == before
+      refute has_element?(view, "button", "直前の変更を戻す")
+    end
+
+    test "an edit updates the file and the preview, and can be undone once", %{path: path} do
+      {:ok, view, _} = live(build_conn(), "/")
+      new = String.replace(@original, "元", "変更後")
+      submit(view, answer("変えました", new))
+      assert eventually(view, "Codex · 変えました")
+      assert File.read!(path) == @prefix <> new <> @suffix
+      assert has_element?(view, ~s(#preview[src="/preview?v=1"]))
+      assert html_response(get(build_conn(), "/preview"), 200) =~ "変更後"
+
+      view |> element("button", "直前の変更を戻す") |> render_click()
+      assert File.read!(path) == @prefix <> @original <> @suffix
+      assert has_element?(view, ~s(#preview[src="/preview?v=2"]))
+      refute has_element?(view, "button", "直前の変更を戻す")
+    end
+
+    test "a rejected edit is shown and sent with the next request", %{path: path} do
+      {:ok, view, _} = live(build_conn(), "/")
+      submit(view, answer("変えました", "defmodule Other do end"))
+      assert eventually(view, "変更を反映できませんでした")
+      refute render(view) =~ "Codex · 変えました"
+      assert File.read!(path) == @prefix <> @original <> @suffix
+
+      submit(view, "last_error")
+      assert eventually(view, "Codex · 変更を反映できませんでした")
+      refute has_element?(view, "[role=alert]")
+    end
+  end
+
+  # Puts a `codex` command backed by fake_codex.exs first in PATH.
+  defp fake_codex(_) do
+    dir =
+      Path.join(System.tmp_dir!(), "ppdev-#{System.unique_integer([:positive])}-#{System.pid()}")
+
+    File.mkdir!(dir)
+    exe = Path.join(dir, "codex")
+    script = Path.join(__DIR__, "fake_codex.exs")
+    File.write!(exe, "#!/bin/sh\nexec elixir '#{script}'\n")
+    File.chmod!(exe, 0o755)
+    path = System.fetch_env!("PATH")
+    System.put_env("PATH", dir <> ":" <> path)
+
+    on_exit(fn ->
+      System.put_env("PATH", path)
+      File.rm_rf!(dir)
+    end)
+  end
+
+  defp start_editor(options) do
+    no_halt = System.no_halt()
+    options = if is_list(options), do: options, else: []
+    assert {:ok, _} = PhoenixPlaygroundDev.start([live: Sample.Card, port: 0] ++ options)
+
+    on_exit(fn ->
+      Supervisor.terminate_child(PhoenixPlayground.Application, PhoenixPlayground)
+      Supervisor.delete_child(PhoenixPlayground.Application, PhoenixPlayground)
+
+      for module <- [PhoenixPlaygroundDev.Router, PhoenixPlaygroundDev.Router.Helpers] do
+        :code.purge(module)
+        :code.delete(module)
+      end
+
+      System.no_halt(no_halt)
+    end)
+  end
+
+  defp answer(message, code \\ ""), do: JSON.encode!(%{message: message, code: code})
+
+  defp ask(codex, instruction) do
+    Codex.ask(codex, %{instruction: instruction})
+    assert_receive {:codex, result}, 10_000
+    result
+  end
+
+  defp running_turn(codex, attempts \\ 100) do
+    case :sys.get_state(codex).pending do
+      %{turn: turn} = pending when is_binary(turn) ->
+        pending
+
+      _ when attempts > 0 ->
+        Process.sleep(50)
+        running_turn(codex, attempts - 1)
+    end
+  end
+
+  defp submit(view, text), do: view |> form("form", %{text: text}) |> render_submit()
+
+  # The answer arrives from another process.
+  defp eventually(view, text, attempts \\ 100) do
+    entries = view |> render() |> LazyHTML.from_fragment() |> LazyHTML.query("aside p")
+    texts = Enum.map(entries, &LazyHTML.text/1)
+
+    cond do
+      Enum.any?(texts, &(&1 =~ text)) ->
+        true
+
+      attempts == 0 ->
+        flunk("#{text} が表示されません: #{inspect(texts)}")
+
+      true ->
+        Process.sleep(50)
+        eventually(view, text, attempts - 1)
+    end
   end
 end

@@ -287,7 +287,7 @@ defmodule PhoenixPlaygroundDev.Editor do
           <p :if={@log == []}>作りたいものを教えてください。画面ができたら、Inspect で変更したい箇所を選べます。</p>
         </section>
         <p :if={@error} role="alert">{@error}</p>
-        <form phx-submit="ask" phx-change="draft">
+        <form id="ask" phx-submit="ask" phx-change="draft">
           <button :if={@focus} class="light" type="button" phx-click="clear">{@focus} ×</button>
           <label id="mode" phx-update="ignore"><input type="checkbox" id="inspect" disabled={!connected?(@socket)} /> Inspect</label>
           <textarea id="question" name="text" required readonly={@busy} placeholder="例：買い物リストを作って">{@draft}</textarea>
