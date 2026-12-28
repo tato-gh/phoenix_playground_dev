@@ -71,3 +71,7 @@ PhoenixPlayground.start(live: MyApp)
 ## ローカルのライブラリで試す
 
 GitHub から取得する代わりに、Quick Start の依存を `{:phoenix_playground_dev, path: "/path/to/phoenix_playground_dev"}` に変更します。パスには、このリポジトリの `mix.exs` があるディレクトリを指定してください。
+
+## ライセンス
+
+[Apache License 2.0](LICENSE)
