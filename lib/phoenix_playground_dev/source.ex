@@ -88,7 +88,7 @@ defmodule PhoenixPlaygroundDev.Source do
       end
     end)
   rescue
-    MatchError -> {:error, "別の変更があります。再読み込みしてください"}
+    MatchError -> {:error, "別の変更があります。ファイルを直接編集した場合はスクリプトを再起動し、別のタブで変更した場合は再読み込みしてください"}
     e -> {:error, Exception.message(e)}
   end
 

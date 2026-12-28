@@ -43,7 +43,7 @@ defmodule PhoenixPlaygroundDev.Codex do
 
     pending = %{
       ref: ref,
-      timer: Process.send_after(self(), {:timeout, ref}, 120_000),
+      timer: Process.send_after(self(), {:timeout, ref}, 300_000),
       request: request,
       rpc: nil,
       turn: nil,

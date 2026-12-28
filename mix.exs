@@ -33,7 +33,8 @@ defmodule PhoenixPlaygroundDev.MixProject do
 
   defp deps do
     [
-      {:phoenix_playground, "~> 0.1.9"},
+      # Relies on its layout, PubSub name and endpoint internals.
+      {:phoenix_playground, "== 0.1.9"},
       {:ex_doc, "~> 0.38", only: :dev, runtime: false}
     ]
   end

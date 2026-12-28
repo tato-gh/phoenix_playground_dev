@@ -42,8 +42,11 @@ defmodule PhoenixPlaygroundDev.Preview do
       send(view, ready)
 
       receive do
+        {:DOWN, ^monitor, _, _, reason} when reason in [:normal, :shutdown] -> :ok
+        {:DOWN, ^monitor, _, _, {:shutdown, _}} -> :ok
         {:DOWN, ^monitor, _, _, {reason, [_ | _] = stack}} -> report(:error, reason, stack)
-        {:DOWN, ^monitor, _, _, _} -> :ok
+        # Exits, such as a failed GenServer.call/3, have no stacktrace.
+        {:DOWN, ^monitor, _, _, reason} -> report(:exit, reason, [])
       end
     end)
 

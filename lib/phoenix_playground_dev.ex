@@ -3,7 +3,7 @@ defmodule PhoenixPlaygroundDev do
   Local LiveView editor for single-file Phoenix Playground scripts.
 
   Generated code runs with the permissions of the BEAM and updates the
-  source file automatically. Use an isolated environment without secrets.
+  source file automatically.
   """
 
   alias PhoenixPlaygroundDev.{Editor, Preview, Source}

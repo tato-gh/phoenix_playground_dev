@@ -44,7 +44,8 @@ defmodule PhoenixPlaygroundDevTest do
     assert Source.read(source) == @original
     assert :ok = Source.apply_edit(source, @original, new)
     assert File.read!(path) == @prefix <> new <> @suffix
-    assert {:error, _} = Source.apply_edit(source, @original, @original)
+    assert {:error, reason} = Source.apply_edit(source, @original, @original)
+    assert reason =~ "再起動"
     assert :ok = Source.apply_edit(source, new, @original)
     assert File.read!(path) == @prefix <> @original <> @suffix
   end
@@ -124,7 +125,7 @@ defmodule PhoenixPlaygroundDevTest do
     test "reconnects after a timeout" do
       {:ok, codex} = Codex.start_link("")
       Codex.ask(codex, %{instruction: "hang"})
-      # Fire the timer message once the turn runs instead of waiting for two minutes.
+      # Fire the timer message once the turn runs instead of waiting for five minutes.
       send(codex, {:timeout, running_turn(codex).ref})
       assert_receive {:codex, {:error, reason}}, 5_000
       assert reason =~ "応答がありません"
@@ -212,6 +213,7 @@ defmodule PhoenixPlaygroundDevTest do
           end
 
           def handle_event("boom", _, _), do: raise("event失敗")
+          def handle_event("exit", _, _), do: GenServer.call(:missing_server, :boom)
           def handle_info(:boom, _), do: raise("info失敗")
           def render\
         """)
@@ -222,6 +224,10 @@ defmodule PhoenixPlaygroundDevTest do
       {:ok, preview, _} = live(build_conn(), "/preview")
       catch_exit(render_click(preview, "boom", %{}))
       assert eventually(view, "event失敗")
+
+      {:ok, preview, _} = live(build_conn(), "/preview")
+      catch_exit(render_click(preview, "exit", %{}))
+      assert eventually(view, "missing_server")
 
       {:ok, preview, _} = live(build_conn(), "/preview")
       send(preview.pid, :boom)
