@@ -67,8 +67,8 @@ defmodule PhoenixPlaygroundDevTest do
   end
 
   test "extra guidance is appended without replacing the default instructions" do
-    {:ok, default} = PhoenixPlaygroundDev.Codex.start_link("")
-    {:ok, custom} = PhoenixPlaygroundDev.Codex.start_link("スマホ向けにする")
+    {:ok, default} = PhoenixPlaygroundDev.Codex.start_link("", 60_000)
+    {:ok, custom} = PhoenixPlaygroundDev.Codex.start_link("スマホ向けにする", 60_000)
     base = :sys.get_state(default).instructions
     combined = :sys.get_state(custom).instructions
     assert String.starts_with?(combined, base)
@@ -84,6 +84,14 @@ defmodule PhoenixPlaygroundDevTest do
     end
   end
 
+  test "invalid timeouts are rejected before starting the endpoint" do
+    for invalid <- [0, -1, 1.5, :infinity, 4_294_967_296] do
+      assert_raise ArgumentError, ~r/timeout/, fn ->
+        PhoenixPlaygroundDev.start(live: Sample.Card, timeout: invalid)
+      end
+    end
+  end
+
   test "the editor and the selected LiveView render on separate routes" do
     start_editor(instructions: "  スマホ向けにする  ")
     assert @endpoint.config(:playground_dev_instructions) == "スマホ向けにする"
@@ -95,7 +103,7 @@ defmodule PhoenixPlaygroundDevTest do
     setup :fake_codex
 
     test "answers consecutive requests on one connection" do
-      {:ok, codex} = Codex.start_link("")
+      {:ok, codex} = Codex.start_link("", 60_000)
       assert ask(codex, answer("一つ目")) == {:ok, %{"message" => "一つ目", "code" => ""}}
       port = :sys.get_state(codex).port
       assert ask(codex, answer("二つ目")) == {:ok, %{"message" => "二つ目", "code" => ""}}
@@ -103,7 +111,7 @@ defmodule PhoenixPlaygroundDevTest do
     end
 
     test "a failed turn keeps the connection" do
-      {:ok, codex} = Codex.start_link("")
+      {:ok, codex} = Codex.start_link("", 60_000)
       assert {:error, reason} = ask(codex, "fail")
       assert reason =~ "quota"
       assert :sys.get_state(codex).port
@@ -111,7 +119,7 @@ defmodule PhoenixPlaygroundDevTest do
     end
 
     test "reconnects after the process exits or returns malformed output" do
-      {:ok, codex} = Codex.start_link("")
+      {:ok, codex} = Codex.start_link("", 60_000)
 
       for {instruction, expected} <- [{"exit", "(3)"}, {"not json", ""}] do
         assert {:error, reason} = ask(codex, instruction)
@@ -123,18 +131,25 @@ defmodule PhoenixPlaygroundDevTest do
     end
 
     test "reconnects after a timeout" do
-      {:ok, codex} = Codex.start_link("")
+      {:ok, codex} = Codex.start_link("", 60_000)
       Codex.ask(codex, %{instruction: "hang"})
-      # Fire the timer message once the turn runs instead of waiting for five minutes.
+      # Fire the timer message once the turn runs instead of waiting for it.
       send(codex, {:timeout, running_turn(codex).ref})
       assert_receive {:codex, {:error, reason}}, 5_000
       assert reason =~ "応答がありません"
       assert {:ok, %{"message" => "再開"}} = ask(codex, answer("再開"))
     end
 
+    test "the timeout option limits a request from the editor" do
+      start_editor(timeout: 2_000)
+      {:ok, view, _} = live(build_conn(), "/")
+      submit(view, "hang")
+      assert eventually(view, "Codex の応答がありません")
+    end
+
     test "a missing executable is reported" do
       System.put_env("PATH", "")
-      {:ok, codex} = Codex.start_link("")
+      {:ok, codex} = Codex.start_link("", 60_000)
       assert {:error, reason} = ask(codex, answer("届かない"))
       assert reason =~ "PATH"
     end

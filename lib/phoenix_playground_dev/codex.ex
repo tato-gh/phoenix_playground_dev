@@ -26,15 +26,24 @@ defmodule PhoenixPlaygroundDev.Codex do
   end
 
   # The editor owns the connection. Preview reloads don't restart it.
-  def start_link(extra), do: GenServer.start_link(__MODULE__, {self(), extra})
+  def start_link(extra, timeout),
+    do: GenServer.start_link(__MODULE__, {self(), extra, timeout})
+
   def ask(pid, request), do: GenServer.cast(pid, {:ask, request})
 
   @impl true
-  def init({owner, extra}) do
+  def init({owner, extra, timeout}) do
     Process.flag(:trap_exit, true)
 
     {:ok,
-     %{owner: owner, instructions: instructions(extra), port: nil, thread: nil, pending: nil}}
+     %{
+       owner: owner,
+       instructions: instructions(extra),
+       timeout: timeout,
+       port: nil,
+       thread: nil,
+       pending: nil
+     }}
   end
 
   @impl true
@@ -43,7 +52,7 @@ defmodule PhoenixPlaygroundDev.Codex do
 
     pending = %{
       ref: ref,
-      timer: Process.send_after(self(), {:timeout, ref}, 300_000),
+      timer: Process.send_after(self(), {:timeout, ref}, state.timeout),
       request: request,
       rpc: nil,
       turn: nil,

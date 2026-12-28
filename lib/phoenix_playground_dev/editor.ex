@@ -10,7 +10,8 @@ defmodule PhoenixPlaygroundDev.Editor do
       if connected?(socket) do
         :ok = Preview.subscribe()
         instructions = socket.endpoint.config(:playground_dev_instructions)
-        {:ok, pid} = PhoenixPlaygroundDev.Codex.start_link(instructions)
+        timeout = socket.endpoint.config(:playground_dev_timeout)
+        {:ok, pid} = PhoenixPlaygroundDev.Codex.start_link(instructions, timeout)
         pid
       end
 
